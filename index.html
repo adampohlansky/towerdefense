@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Byte Bastion – Tower Defense</title>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -17,6 +17,8 @@ button.gold:hover:not(:disabled){background:#7a5d16}
 button.go{background:#0f4a28;border-color:#5cff8a;color:#5cff8a;width:100%;padding:12px 6px}
 button.go:hover:not(:disabled){background:#176a3a}
 button.danger{border-color:#ff5c6c;color:#ff8f9b;background:#3a1420}
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,canvas,.side,.hud,.picker,.over{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .screen{max-width:1240px;margin:0 auto;padding:14px}
 .hidden{display:none!important}
 h1{font-size:28px;color:#ffd23f;text-align:center;margin:18px 0 6px;text-shadow:4px 4px 0 #7a3b00;letter-spacing:2px}
@@ -46,7 +48,7 @@ canvas#cv{display:block;flex:none;max-width:100%;image-rendering:pixelated;borde
 .tb .c{color:#ffd23f}
 .tb.active{border-color:#ffd23f;background:#2d3560}
 .tb.poor .c{color:#ff5c6c}
-.pwr{width:100%;padding:6px 6px;text-align:left;font-size:9px}
+.pwr{width:100%;min-height:50px;padding:12px 8px;text-align:left;font-size:10px}
 #sel,#nextInfo{background:#131a2b;border:3px solid #2a3b66;padding:6px 8px;font-size:9px;line-height:1.5}
 #sel{flex:1;min-height:60px;overflow-y:auto}
 .side button.go{padding:9px 6px}
@@ -56,7 +58,8 @@ body.ingame{overflow:hidden}
 .picker .tb{flex-direction:column;gap:2px;padding:4px 2px;text-align:center;font-size:8px;line-height:1.3}
 .picker{position:absolute;z-index:5;width:300px;background:#131a2b;border:3px solid #ffd23f;padding:6px;box-shadow:0 0 0 3px #000a}
 .picker .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;color:#ffd23f;font-size:9px}
-.picker .ph button{padding:2px 7px;box-shadow:none}
+.picker .ph button{width:44px;height:44px;padding:0;font-size:20px;line-height:1;box-shadow:none;border-color:#ff5c6c;color:#ff5c6c}
+.picker .ph span{font-size:10px}
 #sel .ln{display:flex;justify-content:space-between;gap:6px}
 #sel .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 #sel .btns button{flex:1;padding:8px 4px}
@@ -238,6 +241,7 @@ const HU=[{n:'Schaden',unit:'+8%',max:10,base:60},{n:'Reichweite',unit:'+4%',max
 const PU=[{n:'Luftschlag-Schaden',unit:'+10%',max:10,base:70},{n:'Überladung-Dauer',unit:'+1 s',max:5,base:80},{n:'Abklingzeit',unit:'−4%',max:10,base:90}];
 const GU=[{n:'Startgeld',unit:'+25 Geld',max:10,base:80},{n:'Basis-Leben',unit:'+2 Leben',max:10,base:100},{n:'Beute-Bonus',unit:'+6% Geld/Punkte',max:10,base:120}];
 const ucost=(b,l)=>Math.round(b*Math.pow(1.45,l)/5)*5;
+const PSC=.5; /* Hangar-Punkte-Faktor */
 const SPC=[900,1400],SPA=8,SPR=14; /* Spezial: 8 s aktiv, dann 14 s Pause */
 const spOf=t=>t.spec&&(t.sa>0||(t.type==='bank'&&t.spec==='b'))?t.spec:null;
 const SP={
@@ -531,7 +535,7 @@ function startGame(mi,mode,snap,dIdx){
   const m=MAPS[mi];
   const di=snap&&snap.d!=null?snap.d:(dIdx!=null?dIdx:S.diff||0),D=DIFF[di];
   G={mi,m,mode,d:di,D,max:mode==='camp'?m.waves:Infinity,wave:0,waveActive:false,
-    money:Math.round((150+25*S.g[0])*D.start),lives:D.lives+2*S.g[1],points:0,lootM:(1+.06*S.g[2])*D.rw,lootP:(1+.06*S.g[2])*D.pts,kills:0,
+    money:Math.round((150+25*S.g[0])*D.start),lives:D.lives+2*S.g[1],points:0,lootM:(1+.06*S.g[2])*D.rw,lootP:(1+.06*S.g[2])*D.pts*PSC,kills:0,
     tw:[],en:[],bl:[],fx:[],pk:[],q:[],spawnT:0,time:0,speed:1,paused:false,auto:false,autoT:3,
     build:null,sel:null,hover:null,over:false,grid:{},quit:0,obs:[],og:{},sc:0,strikes:[],pu:{air:12,over:20,tele:30},ovT:0,aim:false,mp:null,cell:null,prev:null};
   const obsSrc=(snap&&snap.obs)?snap.obs:genObs(mi,D);
@@ -676,11 +680,11 @@ function waveEnd(){
 function endRun(win){
   if(G.over)return;G.over=true;renderPick();
   const done=G.wave-(G.waveActive?1:0);
-  const bonus=win?Math.round(150*(G.mi+1)*G.D.pts):0,total=G.points+bonus;
+  const bonus=win?Math.round(150*(G.mi+1)*G.D.pts*PSC):0,total=G.points+bonus;
   S.pts+=total;
   const key=bkey(G.mi,G.mode,G.d);if(!S.best[key]||S.best[key]<done)S.best[key]=done;
   S.run=null;save();
-  const o=$('#over');o.classList.remove('hidden');
+  const o=$('#over');
   o.innerHTML='<div style="color:'+G.D.col+'">SCHWIERIGKEIT: '+G.D.n.toUpperCase()+'</div><h2 style="color:'+(win?'#5cff8a':'#ff5c6c')+'">'+(win?'SEKTOR GESICHERT!':(G.lives<=0?'BASIS ZERSTÖRT':'EINSATZ BEENDET'))+'</h2>'+
    '<div>Wellen geschafft: <b style="color:#ffd23f;font-weight:normal">'+done+'</b> · Abschüsse: '+G.kills+'</div>'+
    '<div>Punkte gesammelt: '+G.points+(win?' + '+bonus+' Siegbonus':'')+'</div>'+
@@ -689,7 +693,31 @@ function endRun(win){
   $('#oHangar').onclick=()=>{renderHangar();show('hangar')};
   $('#oAgain').onclick=()=>startGame(G.mi,G.mode,null,G.d);
   $('#oMenu').onclick=()=>{renderMenu();show('menu')};
-  sfx(win?880:120,.5,win?'square':'sawtooth',.05,win?1760:40);
+  if(win){
+    G.vic=G.vicMax=4.5;G.fw=[];G.fwT=0;G.focus=null;G.aim=false;renderSel();
+    G.fx.push({k:'banner',t:4.5,max:4.5,txt:'SEKTOR GESICHERT!'});
+    [0,.18,.36,.54].forEach((d,i)=>setTimeout(()=>sfx(660+i*180,.25,'square',.05,1320+i*200),d*1000));
+  }else{o.classList.remove('hidden');sfx(120,.5,'sawtooth',.05,40)}
+}
+function vicStep(dt){
+  G.time+=dt;for(const f of G.fx)f.t-=dt;G.fx=G.fx.filter(f=>f.t>0);
+  G.fwT-=dt;
+  if(G.fwT<=0&&G.vic>.6){
+    G.fwT=.28+Math.random()*.25;
+    const x=80+Math.random()*(W-160),y=60+Math.random()*(H*.55),col=['#ffd23f','#5cff8a','#ff5c6c','#7ad0ff','#c08cff','#ff8a4f'][Math.floor(Math.random()*6)];
+    for(let i=0;i<26;i++){const a=i/26*Math.PI*2,v=70+Math.random()*70;G.fw.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.2+Math.random()*.5,max:1.7,col})}
+    sfx(200+Math.random()*200,.18,'triangle',.03,900);
+  }
+  for(const q of G.fw){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=90*dt;q.vx*=.985;q.life-=dt}
+  G.fw=G.fw.filter(q=>q.life>0);
+  G.vic-=dt;
+  if(G.vic<=0){G.vic=0;G.fw=[];$('#over').classList.remove('hidden')}
+}
+function drawVic(c){
+  if(!G.fw)return;
+  for(const q of G.fw){c.globalAlpha=Math.max(0,Math.min(1,q.life/.7));c.fillStyle=q.col;c.fillRect(q.x-2,q.y-2,4,4)}
+  c.globalAlpha=1;
+  if(G.vic>0&&G.vicMax-G.vic>1.2){c.font='9px "Press Start 2P",monospace';c.textAlign='center';c.fillStyle='#7da2ff';c.fillText('TIPPEN ZUM WEITERMACHEN',W/2,H/2+40);c.textAlign='left'}
 }
 
 function step(dt){
@@ -727,8 +755,8 @@ function step(dt){
     }else{const p=posAt(G.m.paths[e.pi||0],e.d);e.x=p.x;e.y=p.y;e.ang=p.a}
   }
   for(const t of G.tw){
-    if(t.spec&&!(t.type==='bank'&&t.spec==='b')&&(G.waveActive||t.sa>0)){
-      if(t.sa>0){t.sa-=dt;if(t.sa<=0){t.sa=0;t.sc=SPR;G.fx.push({k:'ring',x:t.x,y:t.y,r:T*.6,t:.3,max:.3,col:'#8899aa'})}}
+    if(t.spec&&!(t.type==='bank'&&t.spec==='b')){
+      if(t.sa>0){if(G.waveActive){t.sa-=dt;if(t.sa<=0){t.sa=0;t.sc=SPR;G.fx.push({k:'ring',x:t.x,y:t.y,r:T*.6,t:.3,max:.3,col:'#8899aa'})}}}
       else if(t.sc>0){t.sc-=dt;if(t.sc<=0){t.sc=0;t.sa=SPA;G.fx.push({k:'ring',x:t.x,y:t.y,r:T*.8,t:.4,max:.4,col:'#ffd23f'});sfx(700,.12,'square',.03,1400)}}
     }
     const s=tstats(t.type,t.lv,spOf(t));t.cd=Math.max(0,t.cd-dt*(G.ovT>0?2:1));t.time+=dt;
@@ -856,7 +884,7 @@ function renderSel(){
     if(d.slow)h+=line('Bremse',Math.round(s.slow*100)+'%',nx&&Math.round(nx.slow*100)+'%');
     if(d.chain)h+=line('Ziele',s.chain,nx&&nx.chain);
     if(t.lv>=5){
-      if(t.spec){h+='<div style="color:#ffd23f;margin-top:4px">SPEZIAL: '+SP[t.type][t.spec].n+'</div><div class="muted small">'+SP[t.type][t.spec].d+'</div>'+(t.type==='bank'&&t.spec==='b'?'':'<div class="muted small">Nur '+SPA+' s aktiv, dann '+SPR+' s Pause (läuft nur in Wellen)</div>')}
+      if(t.spec){h+='<div style="color:#ffd23f;margin-top:4px">SPEZIAL: '+SP[t.type][t.spec].n+'</div><div class="muted small">'+SP[t.type][t.spec].d+'</div>'+(t.type==='bank'&&t.spec==='b'?'':'<div class="muted small">Nur '+SPA+' s aktiv, dann '+SPR+' s Pause (Aufladen auch zwischen Wellen)</div>')}
       else{
         let any=false;
         ['a','b'].forEach((k2,j)=>{if(S.sp[t.type][j]){any=true;h+='<div class="btns"><button class="spb gold" data-j="'+k2+'">'+k2.toUpperCase()+': '+SP[t.type][k2].n+' · '+d.up*6+'</button></div><div class="muted small">'+SP[t.type][k2].d+(t.type==='bank'&&k2==='b'?'':' · '+SPA+' s an / '+SPR+' s Pause')+'</div>'}});
@@ -956,6 +984,7 @@ $('#cv').addEventListener('pointermove',ev=>{
 $('#cv').addEventListener('pointerleave',()=>{if(G)G.hover=null});
 $('#cv').addEventListener('contextmenu',ev=>{ev.preventDefault();if(G){G.cell=null;G.aim=false;G.build=null;G.sel=null;G.focus=null;renderSel();renderPick()}});
 $('#cv').addEventListener('pointerdown',ev=>{
+  if(G&&G.over&&G.vic>0&&G.vicMax-G.vic>1.2){G.vic=.01;return}
   if(!G||G.over||ev.button===2)return;
   const c=cellFromEvent(ev);G.hover={x:c.x,y:c.y};
   if(G.aim){
@@ -1130,13 +1159,20 @@ $('#resetBtn').onclick=()=>{
   setTimeout(()=>{resetArm=0;$('#resetBtn').textContent='Spielstand löschen'},3500);
 };
 
+/* ---------- Zoom verhindern ---------- */
+['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('dblclick',e=>{if(!/INPUT|TEXTAREA/.test(e.target.tagName))e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+
 /* ---------- Schleife ---------- */
 let last=0,infoT=0;
 function frame(ts){
   const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(G&&!$('#game').classList.contains('hidden')){
     if(!G.paused&&!G.over)for(let i=0;i<G.speed&&!G.over;i++)step(dt);
-    render();updateHUD();
+    if(G.over&&G.vic>0)vicStep(dt);
+    render();if(G.over&&G.fw)drawVic($('#cv').getContext('2d'));updateHUD();
     if(G.focus&&!G.focus.obs&&!G.focus.dead&&!G.sel&&!G.build&&!G.cell){infoT+=dt;if(infoT>.08){infoT=0;$('#sel').innerHTML=enemyInfo(G.focus)}}
   }
   requestAnimationFrame(frame);
